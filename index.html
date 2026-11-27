@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>帧检 FrameCheck · 字幕质检工作台</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+
+<a class="skip" href="#workspace">跳到工作台</a>
+<div class="frame">
+<header class="top">
+  <a class="wordmark" href="./" aria-label="帧检首页"><span class="brand-tile"><svg class="ico" aria-hidden="true"><use href="icons.svg#scan-line"></use></svg></span><span>帧检<span class="brand-en">FrameCheck</span></span></a>
+  <nav class="railGroup" aria-label="工作台操作"><button id="workNav" class="nav is-active"><svg class="ico" aria-hidden="true"><use href="icons.svg#layout-grid"></use></svg> 工作台</button><button id="filesNav" class="nav"><svg class="ico" aria-hidden="true"><use href="icons.svg#folder-open"></use></svg> 素材</button></nav>
+  <div class="top-actions"><span class="privacy"><svg class="ico" aria-hidden="true"><use href="icons.svg#shield-check"></use></svg> 仅本地处理</span><button class="iconbtn help" id="helpNav" aria-label="帮助" title="帮助"><svg class="ico" aria-hidden="true"><use href="icons.svg#circle-help"></use></svg></button><button class="button" id="demoBtn"><svg class="ico" aria-hidden="true"><use href="icons.svg#film"></use></svg> 演示项目</button><button class="button primary" id="importBtn"><svg class="ico" aria-hidden="true"><use href="icons.svg#plus"></use></svg> 导入素材</button></div>
+</header>
+<main id="workspace" tabindex="-1">
+<section class="intro">
+  <div class="intro-row">
+    <div><div class="eyebrow"><i></i> FRAMECHECK STUDIO <span> / </span> LOCAL WORKSPACE</div><h1>字幕对照质检</h1><p>并排检查增强前后的字幕，定位、复核并导出差异。</p></div>
+    <div class="project-chip"><div class="folder-icon"><svg class="ico" aria-hidden="true"><use href="icons.svg#clapperboard"></use></svg></div><div><small>当前项目</small><strong id="projectName">夜行列车 · 演示项目</strong></div></div>
+  </div>
+</section>
+<div class="workspace-grid">
+<section class="viewer panel" aria-labelledby="viewerTitle">
+<header class="panel-head"><div><div class="section-kicker">01 / COMPARE</div><h2 id="viewerTitle">双路预览</h2></div><span class="badge" id="pairBadge">双路联动</span></header>
+<div class="media-pair">
+<div class="shot"><div class="shot-label"><strong><i></i>增强前</strong><small id="beforeSpec">原始素材</small></div><div class="video-wrap"><video id="beforeVideo" preload="metadata" playsinline controlslist="nodownload" poster="demo/poster.jpg" aria-label="增强前视频"></video><div class="empty-video" id="beforeEmpty" hidden>未导入视频</div></div></div>
+<div class="shot"><div class="shot-label after"><strong><i></i>增强后</strong><small id="afterSpec">待检素材</small></div><div class="video-wrap"><video id="afterVideo" preload="metadata" playsinline muted controlslist="nodownload" poster="demo/poster.jpg" aria-label="增强后视频"></video><div class="empty-video" id="afterEmpty" hidden>未导入视频</div></div></div>
+</div>
+<div class="transport"><button class="play" id="play" aria-label="播放" title="播放"><svg class="ico" aria-hidden="true"><use href="icons.svg#play"></use></svg></button><strong id="timeNow">00:00:00</strong><input type="range" id="seek" min="0" max="1" step=".01" value="0" aria-label="共同播放进度"><span id="timeTotal">00:00:00</span><button class="iconbtn" id="mute" aria-label="静音" title="静音"><svg class="ico" aria-hidden="true"><use href="icons.svg#volume-2"></use></svg></button></div>
+<div class="timeline"><div class="timeline-head"><strong>差异时间线</strong><small><i></i> 点击标记跳到对应画面</small></div><div class="track" id="track" aria-label="时间线差异标记"></div><div class="ruler" id="ruler"></div></div>
+</section>
+<section class="queue panel" aria-labelledby="queueTitle">
+<header class="panel-head"><div><div class="section-kicker">02 / REVIEW</div><h2 id="queueTitle">字幕复核</h2><p id="queueSubtitle">优先处理有差异的片段</p></div><button class="button export" id="exportBtn" title="导出 CSV"><svg class="ico" aria-hidden="true"><use href="icons.svg#download"></use></svg> <span>CSV</span></button></header>
+<div class="metrics"><div><strong id="countAll">0</strong><small>字幕片段</small></div><div><strong class="warn-text" id="countDiff">0</strong><small>疑似差异</small></div><div><strong class="mint" id="countDone">0</strong><small>已复核</small></div></div>
+<div class="filters" aria-label="筛选"><button data-filter="open" class="is-active">待复核</button><button data-filter="all">全部</button><button data-filter="done">已复核</button></div>
+<div class="queue-list" id="queueList"></div>
+</section>
+</div>
+<footer class="foot"><span class="footer-note"><svg class="ico" aria-hidden="true"><use href="icons.svg#info"></use></svg> 差异提示仅供参考，导出前请人工复核。</span><span class="run-status"><span id="status" role="status" aria-live="polite">正在准备素材…</span><button id="cancelOcr" class="button" type="button" hidden>停止识别</button></span></footer>
+</main></div>
+<dialog id="importDialog" aria-labelledby="importTitle"><form id="importForm"><header class="dialog-head"><div><div class="eyebrow">IMPORT · LOCAL FILES</div><h2 id="importTitle">导入素材</h2></div><button type="button" class="iconbtn" data-close aria-label="关闭"><svg class="ico" aria-hidden="true"><use href="icons.svg#x"></use></svg></button></header><p>选择增强前后的视频，或导入两份 SRT 直接比较字幕文本。素材不会上传到互联网。</p><div class="dialog-cols"><section><h3>增强前</h3><label>视频文件<input type="file" id="videoA" accept="video/*"></label><label>原字幕 SRT<input type="file" id="srtA" accept=".srt,text/plain"></label></section><section><h3>增强后</h3><label>视频文件<input type="file" id="videoB" accept="video/*"></label><label>待检字幕 SRT<input type="file" id="srtB" accept=".srt,text/plain"></label></section></div><div class="ocrSettings"><h3>没有字幕文件？</h3><p>可对两路视频的固定字幕区域做本地 OCR，每隔 2 秒取样，须人工复核。建议先用 1 分钟以内片段。</p><div class="ocrControls"><label>识别语言<select id="language" aria-label="识别语言"><option value="chi_sim">简体中文</option><option value="eng">英语</option><option value="chi_sim+eng">中英混合</option></select></label><label>预设区域<select id="region" aria-label="字幕区域"><option value="standard">底部 28%</option><option value="tall">底部 40%</option></select></label></div><p id="ocrAvailability"></p></div><p id="importError" role="alert"></p><div class="dialog-actions"><button type="button" class="button" id="ocrBtn">本地 OCR 对比</button><button type="submit" class="button primary">载入 / 对比 SRT</button></div></form></dialog>
+<dialog id="helpDialog" aria-labelledby="helpTitle"><div class="help-body"><header class="dialog-head"><div><div class="eyebrow">GUIDE · FRAMECHECK</div><h2 id="helpTitle">快速上手</h2></div><button class="iconbtn" data-close aria-label="关闭"><svg class="ico" aria-hidden="true"><use href="icons.svg#x"></use></svg></button></header><ol><li>导入两份 SRT，或用本地 OCR 对两段视频取样。</li><li>在复核队列选择片段，播放头会同步跳到相关位置。</li><li>人工确认差异或把误报标为忽略，最后导出 CSV。</li></ol><p>SRT 按时间重叠匹配，不检测字体、位置或画质。OCR 是抽样识别，不覆盖所有字幕，速度和准确率取决于机器与画面。</p></div></dialog>
+<template id="rowTmpl"><article class="review"><div class="review-top"><button class="stamp"></button><span class="tag"></span></div><dl><div><dt>原字幕</dt><dd class="beforeText"></dd></div><div><dt>增强后</dt><dd class="afterText"></dd></div></dl><div class="review-actions"></div></article></template>
+<script type="module" src="app.mjs"></script>
+</body></html>
