@@ -13,3 +13,23 @@ test('CSV encodes commas, quotes, and disables formula-prefixed cells',()=>{
   const report=csvReport([{start:1,end:3,type:'changed',before:'=SUM(1,2)',after:'说"对"',status:'confirmed'}]);
   assert.ok(report.includes('"\'=SUM(1,2)"'));assert.ok(report.includes('"说""对"""'));assert.equal(formatTime(3662.648),'01:01:02.648');
 });
+
+test('preserves Latin/digit word boundaries without flagging subtitle reflow',()=>{
+  const expectations = [
+    ["I'm now here.", "I'm nowhere.", 'changed'],
+    ["Let's go.", "Let's\n go.", 'same'],
+    ['我们到了','我们\n到了','same'],
+    ['收到 OK','收到\nOK','same'],
+    ['我们到了','我们迟到了','changed'],
+    ['<i>Now here</i>','Now\u00a0here','same'],
+    ['Cafe\u0301 noir','Café\nnoir','same'],
+    ['错过 A 12','错过 A12','changed'],
+    ['one two three','one\n two\tthree','same'],
+    ['well-known','well-\nknown','same'],
+    ['a\u0338 b','a\u0338b','changed'],
+  ];
+  for (const [a,b,type] of expectations) {
+    const track = text => parseSrt('1\n00:00:01,000 --> 00:00:03,000\n'+text);
+    assert.equal(compareTracks(track(a),track(b))[0].type,type,JSON.stringify([a,b]));
+  }
+});

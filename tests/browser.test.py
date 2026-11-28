@@ -50,6 +50,46 @@ def upload(page, videos=False, subs=True, paths=None):
         page.locator("#importForm button[type=submit]").click()
 
 
+def check_word_separators(page):
+    cues = [
+        ("I'm now here.", "I'm nowhere."),
+        ("Let's go.", "Let's\ngo."),
+        ("我们到了", "我们\n到了"),
+        ("收到 OK", "收到\nOK"),
+    ]
+
+    def srt(side):
+        return "\n\n".join(
+            f"{i+1}\n00:00:{i*2+1:02d},000 --> 00:00:{i*2+3:02d},000\n{pair[side]}"
+            for i, pair in enumerate(cues)
+        ).encode()
+
+    page.locator("#importBtn").click()
+    for i, suffix in enumerate(("A", "B")):
+        page.locator(f"#srt{suffix}").set_input_files({
+            "name": f"spacing-{suffix}.srt", "mimeType": "text/plain", "buffer": srt(i),
+        })
+    page.locator("#importForm button[type=submit]").click()
+    expect(page.locator("#countAll")).to_have_text("4")
+    expect(page.locator("#countDiff")).to_have_text("1")
+    rows = page.locator("#queueList .stamp")
+    expect(rows).to_have_count(1)
+    expect(page.locator("#queueList .beforeText")).to_have_text(cues[0][0])
+    expect(page.locator("#queueList .afterText")).to_have_text(cues[0][1])
+    markers = page.locator("#track .marker")
+    expect(markers).to_have_count(1)
+    expect(markers).to_have_attribute("aria-label", re.compile(r"^00:00:01\.000 "))
+    markers.click()
+    expect(page.locator("#queueList .selected")).to_have_count(1)
+    with page.expect_download() as info:
+        page.locator("#exportBtn").click()
+    with open(info.value.path(), encoding="utf-8-sig", newline="") as stream:
+        report = list(csv.reader(stream))[1:]
+    assert [(row[2], row[3], row[4], row[6]) for row in report] == [
+        ("changed" if i == 0 else "same", *pair, "SRT") for i, pair in enumerate(cues)
+    ], report
+
+
 with local_server(), sync_playwright() as playwright:
     executable = os.environ.get("CHROMIUM_PATH")
     one_process = ["--single-process"] if os.environ.get("FRAMECHECK_SINGLE_PROCESS") else []
@@ -96,6 +136,8 @@ with local_server(), sync_playwright() as playwright:
         report = list(csv.reader(stream))
     assert any(row[5] == "confirmed" for row in report[1:]), report
 
+    check_word_separators(page)
+
     upload(page)
     expect(page.locator("#pairBadge")).to_have_text("文本比对")
     expect(page.locator("#countDone")).to_have_text("0")
@@ -122,6 +164,7 @@ with local_server(), sync_playwright() as playwright:
     assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
     if screenshot := os.environ.get("FRAMECHECK_MOBILE_PREVIEW"):
         page.screenshot(path=screenshot, full_page=True)
+    check_word_separators(page)
     assert not errors, errors
     assert all(url.startswith((BASE + "/", "blob:", "data:")) for url in requests), requests
     browser.close()
