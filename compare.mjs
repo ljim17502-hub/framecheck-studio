@@ -9,7 +9,9 @@ export function parseSrt(input) {
     return Number.isFinite(start) && Number.isFinite(end) && start<end && text ? [{start,end,text}] : [];
   }).sort((a,b)=>a.start-b.start);
 }
-export const normalize = s => s.normalize('NFC').replace(/<\/?(?:i|b|u|font)(?:\s+[^>]*)?>/gi,'').replace(/\s+/gu,'').trim();
+// English reflow can put a line break between words; Han wrapping can put one inside a word.
+export const normalize = s => s.normalize('NFC').replace(/<\/?(?:i|b|u|font)(?:\s+[^>]*)?>/gi,'')
+  .replace(/([\p{Script=Latin}\p{Nd}]\p{M}*)\s+(?=[\p{Script=Latin}\p{Nd}])|\s+/gu, (_, left) => left ? left+' ' : '');
 export function compareTracks(first, second) {
   const B=[...second].sort((a,b)=>a.start-b.start), A=[...first].sort((a,b)=>a.start-b.start);
   const result=[], matched=new Set(); let low=0;

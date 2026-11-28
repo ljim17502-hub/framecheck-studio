@@ -20,7 +20,7 @@ python3 serve.py
 - **画面字幕 OCR：** 先安装 [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)，包括 `chi_sim`（简体中文）和/或 `eng`（英语）语言包，并确认能用 `tesseract --list-langs` 看到对应项。再导入两段视频和所需语言，选择底部字幕区域，点「本地 OCR 对比」。这会每隔约 2 秒取样一次，最多比较 60 秒。可从工作台底部停止识别。OCR 不识别移动文字、不保证识别每条字幕，也不能判断字幕字体变化；若素材时间轴不一致，请先对齐或改用 SRT。
 - **复核和导出：** 选中时间戳或时间线标记同时跳转两路画面，确认问题或忽略误报，再导出 CSV。复核状态只在当前页面会话中保存；重新导入或刷新前请先导出。
 
-SRT 是按重叠时间贪心匹配，不做复杂的分段合并/重切。OCR 识别不到文本与字幕确实缺失不是一回事。时间线与 OCR 结果属于初筛，最后仍需人工核看。
+SRT 是按重叠时间贪心匹配，不做复杂的分段合并/重切。正常的中英文换行排版不会被当成差异，但拉丁字母或数字之间有无分隔可能改变文本，会被标记复核。OCR 识别不到文本与字幕确实缺失不是一回事。时间线与 OCR 结果属于初筛，最后仍需人工核看。
 
 视频与 SRT 通过浏览器本地文件接口读取；OCR 裁剪帧只发送到同机回环地址上的本地服务，默认监听 `127.0.0.1`，没有外部服务、账号或分析 SDK。此版本不应作为公开 OCR 服务部署。
 
@@ -66,6 +66,6 @@ python3 tests/browser.test.py
 3. Use **导入素材** to compare two UTF-8 SRTs, with or without the matching local videos. Use **确认差异** to confirm a flag or **忽略** to dismiss it. Click **CSV** before refreshing the page; review status is not persisted.
 4. For burned-in subtitles only, install Tesseract and the appropriate language pack, open the import dialog, select **英语** for English or **简体中文** for Simplified Chinese, and choose **本地 OCR 对比**. It samples about every two seconds for at most 60 seconds, so a missed reading is not evidence that a subtitle is missing.
 
-The SRT comparison uses time overlap and expects a shared timeline. It is not a frame-by-frame guarantee or a detector of typography or picture quality. Video and SRT inputs stay in the browser; optional OCR sends cropped frames only to the same-machine loopback server. Do not expose the OCR server on the internet.
+The SRT comparison uses time overlap and expects a shared timeline. Ordinary Chinese wrapping and English word reflow are ignored, but adding or removing a separator between Latin letters or decimal digits can flag a text change. It is not a frame-by-frame guarantee or a detector of typography or picture quality. Video and SRT inputs stay in the browser; optional OCR sends cropped frames only to the same-machine loopback server. Do not expose the OCR server on the internet.
 
 No runtime Python packages, third-party models, fonts, or analytics are bundled. See [demo provenance](demo/README.md), [MIT](LICENSE) for original project material, and [icon notices](LICENSE-ICONS.txt) for the bundled SVGs.
