@@ -210,7 +210,9 @@ on('ocrBtn','click',async()=>{
       const [x,y]=result.map(r=>r.value);
       if(x)first.push({start,end,text:x});if(y)second.push({start,end,text:y});
     }
-    const rows=compareTracks(first,second);loadRows(rows,titleFor(media),'OCR');sync(0);
+    const targets=new Map(samples.map(({start,target})=>[start,target]));
+    const rows=compareTracks(first,second).map(row=>({...row,previewTime:targets.get(row.start)}));
+    loadRows(rows,titleFor(media),'OCR');sync(0);
     if(!rows.length)announce('所有取样帧都未识别出文字；请检查语言、区域或使用 SRT。');
   }catch(e){loadRows([],titleFor(media),'OCR');sync(0);announce(e.message);}
   finally{currentOcr=null;store.active=false;$('cancelOcr').hidden=true;for(const id of ['demoBtn','importBtn','filesNav'])$(id).disabled=false;refreshMedia();}
