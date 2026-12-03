@@ -28,3 +28,13 @@ test('short subtitle and OCR tail positions never select a later or earlier segm
   assert.equal(samples.length,3);
   for (const r of samples) assert.ok(r.target>r.start&&r.target<r.end);
 });
+
+test('OCR evidence keeps its sample time while subtitle rows retain their offset',()=>{
+  const [,sample]=frameSamples(4.2);
+  const row={start:sample.start,end:sample.end};
+  assert.equal(rowPreviewTime(row,4.2),2.25);
+  assert.equal(rowPreviewTime({...row,previewTime:sample.target},4.2),2.55);
+  assert.equal(rowPreviewTime({...row,previewTime:sample.target},2.4),2.4);
+  const tail=frameSamples(4.18).at(-1);
+  assert.equal(rowPreviewTime({...tail,previewTime:tail.target},4.18),tail.target);
+});

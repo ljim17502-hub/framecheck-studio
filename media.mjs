@@ -17,7 +17,8 @@ export function seekMedia(videos, target, duration) {
   return t;
 }
 export function rowPreviewTime(row, duration) {
-  return Math.min(duration || row.end, row.start + Math.min(.25, (row.end-row.start)/2));
+  const target=row.previewTime ?? row.start + Math.min(.25, (row.end-row.start)/2);
+  return Math.min(duration || row.end, target);
 }
 export function frameSamples(duration, every=2) {
   return Array.from({length:Math.ceil(duration/every)},(_,i)=>{
