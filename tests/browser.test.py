@@ -105,6 +105,39 @@ with local_server(), sync_playwright() as playwright:
     page.locator(".stamp").last.click()
     until(page, "() => [...document.querySelectorAll('video')].every(v => Math.abs(v.currentTime - 6.55) < .2)")
 
+    # Failed decoding must not replace the current video or confirmed review.
+    page.get_by_role("button", name="确认差异", exact=True).first.click()
+    expect(page.locator("#countDone")).to_have_text("1")
+    sources = page.locator("video").evaluate_all("(videos) => videos.map(v => v.src)")
+
+    def import_srt_pair(encoding, a="中", b="文"):
+        if not page.locator("#importDialog").is_visible():
+            upload(page, subs=False)
+        for suffix, name, cue in zip(("A", "B"), ("before.srt", "after.srt"), (a, b)):
+            srt = f"1\n00:00:01,000 --> 00:00:02,000\n{cue}\n"
+            page.locator(f"#srt{suffix}").set_input_files({
+                "name": name, "mimeType": "text/plain", "buffer": srt.encode(encoding),
+            })
+        page.locator("#importForm button[type=submit]").click()
+
+    import_srt_pair("gbk")
+    expect(page.locator("#importError")).to_contain_text("UTF-8")
+    expect(page.locator("#importError")).to_contain_text(re.compile(r"(before|after)\.srt"))
+    expect(page.locator("#importDialog")).to_be_visible()
+    expect(page.locator("#countDone")).to_have_text("1")
+    expect(page.locator("#countDiff")).to_have_text("2")
+    assert page.locator("video").evaluate_all("(videos) => videos.map(v => v.src)") == sources
+
+    # Retry without reopening the dialog. BOM and literal U+FFFD are valid UTF-8.
+    import_srt_pair("utf-8-sig")
+    expect(page.locator("#importDialog")).not_to_be_visible()
+    expect(page.locator("#countAll")).to_have_text("1")
+    expect(page.locator("#countDiff")).to_have_text("1")
+    import_srt_pair("utf-8", "\ufffd", "文")
+    expect(page.locator("#importDialog")).not_to_be_visible()
+    expect(page.locator("#countAll")).to_have_text("1")
+    expect(page.locator("#countDiff")).to_have_text("1")
+
     if original := os.environ.get("FRAMECHECK_OCR_VIDEO_A"):
         enhanced = os.environ["FRAMECHECK_OCR_VIDEO_B"]
         upload(page, videos=True, subs=False, paths=[original, enhanced])

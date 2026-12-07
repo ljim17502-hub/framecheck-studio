@@ -159,7 +159,11 @@ on('importForm','submit',async(e)=>{
     if(!media.some(Boolean)&&!subs.some(Boolean))throw Error('请选择视频或两份 SRT。');
     if(subs.some(f=>f?.size>4_000_000))throw Error('请使用 4 MB 以内的 SRT。');
     const tracks=subs.every(Boolean)?await Promise.all(subs.map(async f=>{
-      const raw=await f.text(), cues=parseSrt(raw);
+      const bytes=await f.arrayBuffer();
+      let raw;
+      try{raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+      catch{throw Error(`「${f.name}」不是有效的 UTF-8 字幕。请另存为 UTF-8 后重新导入。`);}
+      const cues=parseSrt(raw);
       if(raw.trim()&&!cues.length)throw Error('某份 SRT 未包含有效时间轴和文本；请确认文件格式和 UTF-8 编码。');
       return cues;
     })):[];

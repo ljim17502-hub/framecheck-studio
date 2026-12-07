@@ -16,7 +16,7 @@ python3 serve.py
 
 在现代浏览器打开 [http://127.0.0.1:8765](http://127.0.0.1:8765)。默认载入自制演示素材，可直接操作。若该端口被占用，可用 `python3 serve.py --port 8766`。
 
-- **两份 SRT：** 选择同源、同时间轴、UTF-8 编码的增强前后字幕。可同时导入各自的本地视频，也可只比对字幕文本。单个 SRT 不超过 4 MB。
+- **两份 SRT：** 选择同源、同时间轴、UTF-8 编码的增强前后字幕。可同时导入各自的本地视频，也可只比对字幕文本。单个 SRT 不超过 4 MB。支持 UTF-8（含 BOM）；GBK、UTF-16 等请先在字幕编辑器里另存为 UTF-8。
 - **画面字幕 OCR：** 先安装 [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html)，包括 `chi_sim`（简体中文）和/或 `eng`（英语）语言包，并确认能用 `tesseract --list-langs` 看到对应项。再导入两段视频和所需语言，选择底部字幕区域，点「本地 OCR 对比」。这会每隔约 2 秒取样一次，最多比较 60 秒。可从工作台底部停止识别。OCR 不识别移动文字、不保证识别每条字幕，也不能判断字幕字体变化；若素材时间轴不一致，请先对齐或改用 SRT。
 - **复核和导出：** 选中时间戳或时间线标记同时跳转两路画面，确认问题或忽略误报，再导出 CSV。复核状态只在当前页面会话中保存；重新导入或刷新前请先导出。
 
@@ -63,7 +63,7 @@ python3 tests/browser.test.py
 
 1. Download the ZIP or clone the repository. In the project directory, run `python3 serve.py` with Python 3.9+.
 2. Open [127.0.0.1:8765](http://127.0.0.1:8765). The app loads an original synthetic two-video demo with two deliberate subtitle differences.
-3. Use **导入素材** to compare two UTF-8 SRTs, with or without the matching local videos. Use **确认差异** to confirm a flag or **忽略** to dismiss it. Click **CSV** before refreshing the page; review status is not persisted.
+3. Use **导入素材** to compare two UTF-8 SRTs (with or without BOM), optionally with the matching local videos. Save GBK or UTF-16 SRTs as UTF-8 before importing. Use **确认差异** to confirm a flag or **忽略** to dismiss it. Click **CSV** before refreshing the page; review status is not persisted.
 4. For burned-in subtitles only, install Tesseract and the appropriate language pack, open the import dialog, select **英语** for English or **简体中文** for Simplified Chinese, and choose **本地 OCR 对比**. It samples about every two seconds for at most 60 seconds, so a missed reading is not evidence that a subtitle is missing.
 
 The SRT comparison uses time overlap and expects a shared timeline. It is not a frame-by-frame guarantee or a detector of typography or picture quality. Video and SRT inputs stay in the browser; optional OCR sends cropped frames only to the same-machine loopback server. Do not expose the OCR server on the internet.
