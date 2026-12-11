@@ -1,13 +1,19 @@
-export function parseSrt(input) {
+export function parseSrtWithDiagnostics(input) {
   const ts = s => { const m = /^(\d{2,}):(\d{2}):(\d{2})[,.](\d{3})$/.exec(s); return m && +m[2]<60 && +m[3]<60 ? 3600*m[1]+60*m[2]+ +m[3]+m[4]/1000 : NaN; };
-  return input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim().split(/\n[ \t]*\n/).flatMap(block => {
+  const cues=[], invalidBlocks=[];
+  input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim().split(/\n(?:[ \t]*\n)+/).forEach((block,index)=>{
     const parts=block.split('\n'), i=parts.findIndex(l=>l.includes('-->'));
-    if (i<0) return [];
-    const [from,to]=parts[i].trim().split(/\s*-->\s*/);
-    const start=ts(from), end=ts(to.trim().split(/\s+/)[0]);
+    if(i<0) return;
+    const range=parts[i].trim().split(/\s*-->\s*/);
+    const start=ts(range[0]), end=ts(range[1].trim().split(/\s+/)[0]);
     const text=parts.slice(i+1).join('\n').trim();
-    return Number.isFinite(start) && Number.isFinite(end) && start<end && text ? [{start,end,text}] : [];
-  }).sort((a,b)=>a.start-b.start);
+    if(range.length===2 && Number.isFinite(start) && Number.isFinite(end) && start<end && text) cues.push({start,end,text});
+    else invalidBlocks.push(index+1);
+  });
+  return {cues:cues.sort((a,b)=>a.start-b.start),invalidBlocks};
+}
+export function parseSrt(input) {
+  return parseSrtWithDiagnostics(input).cues;
 }
 export const normalize = s => s.normalize('NFC').replace(/<\/?(?:i|b|u|font)(?:\s+[^>]*)?>/gi,'').replace(/\s+/gu,'').trim();
 export function compareTracks(first, second) {
