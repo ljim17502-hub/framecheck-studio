@@ -105,6 +105,89 @@ with local_server(), sync_playwright() as playwright:
     page.locator(".stamp").last.click()
     until(page, "() => [...document.querySelectorAll('video')].every(v => Math.abs(v.currentTime - 6.55) < .2)")
 
+    # Failed decoding must not replace the current video or confirmed review.
+    page.get_by_role("button", name="确认差异", exact=True).first.click()
+    expect(page.locator("#countDone")).to_have_text("1")
+    sources = page.locator("video").evaluate_all("(videos) => videos.map(v => v.src)")
+
+    def import_srt_pair(encoding, a="中", b="文"):
+        if not page.locator("#importDialog").is_visible():
+            upload(page, subs=False)
+        for suffix, name, cue in zip(("A", "B"), ("before.srt", "after.srt"), (a, b)):
+            srt = f"1\n00:00:01,000 --> 00:00:02,000\n{cue}\n"
+            page.locator(f"#srt{suffix}").set_input_files({
+                "name": name, "mimeType": "text/plain", "buffer": srt.encode(encoding),
+            })
+        page.locator("#importForm button[type=submit]").click()
+
+    import_srt_pair("gbk")
+    expect(page.locator("#importError")).to_contain_text("UTF-8")
+    expect(page.locator("#importError")).to_contain_text(re.compile(r"(before|after)\.srt"))
+    expect(page.locator("#importDialog")).to_be_visible()
+    expect(page.locator("#countDone")).to_have_text("1")
+    expect(page.locator("#countDiff")).to_have_text("2")
+    assert page.locator("video").evaluate_all("(videos) => videos.map(v => v.src)") == sources
+
+    # Retry without reopening the dialog. BOM and literal U+FFFD are valid UTF-8.
+    import_srt_pair("utf-8-sig")
+    expect(page.locator("#importDialog")).not_to_be_visible()
+    expect(page.locator("#countAll")).to_have_text("1")
+    expect(page.locator("#countDiff")).to_have_text("1")
+    import_srt_pair("utf-8", "\ufffd", "文")
+    expect(page.locator("#importDialog")).not_to_be_visible()
+    expect(page.locator("#countAll")).to_have_text("1")
+    expect(page.locator("#countDiff")).to_have_text("1")
+
+    # A valid first cue must not hide a malformed difference in the second cue.
+    def import_raw_pair(first, second):
+        if not page.locator("#importDialog").is_visible():
+            upload(page, subs=False)
+        for suffix, name, content in zip(("A", "B"), ("before.srt", "after.srt"), (first, second)):
+            page.locator(f"#srt{suffix}").set_input_files({
+                "name": name, "mimeType": "text/plain", "buffer": content.encode("utf-8"),
+            })
+        page.locator("#importForm button[type=submit]").click()
+
+    upload(page, videos=True)
+    until(page, "() => [...document.querySelectorAll('video')].every(v => v.readyState >= 2)")
+    page.get_by_role("button", name="确认差异", exact=True).first.click()
+    sources = page.locator("video").evaluate_all("(videos) => videos.map(v => v.src)")
+
+    def read_report():
+        with page.expect_download() as capture:
+            page.locator("#exportBtn").click()
+        with open(capture.value.path(), "rb") as stream:
+            return stream.read()
+
+    prior_report = read_report()
+    common = "1\n00:00:00,200 --> 00:00:01,000\n共同字幕\n\n"
+    cue = "2\n00:00:02,000 --> {end}\n{text}\n"
+    before = common + cue.format(end="00:00:03,000", text="不要开门")
+    after = common + cue.format(end="00:00:03,000", text="要开门")
+    import_raw_pair(before.replace("03,000", "61,000"), after.replace("03,000", "03,4000"))
+    expect(page.locator("#importDialog")).to_be_visible()
+    expect(page.locator("#importError")).to_contain_text("before.srt")
+    expect(page.locator("#importError")).to_contain_text("after.srt")
+    expect(page.locator("#importError")).to_contain_text("第 2 段")
+    expect(page.locator("#countDone")).to_have_text("1")
+    assert page.locator("video").evaluate_all("(videos) => videos.map(v => v.src)") == sources
+    import_raw_pair(before, after.replace("03,000", "61,000"))
+    expect(page.locator("#importDialog")).to_be_visible()
+    expect(page.locator("#importError")).to_contain_text("after.srt")
+    expect(page.locator("#importError")).not_to_contain_text("before.srt")
+    page.keyboard.press("Escape")
+    assert read_report() == prior_report, "a rejected import must not replace the previous CSV"
+    import_raw_pair(before, after)
+    expect(page.locator("#importDialog")).not_to_be_visible()
+    expect(page.locator("#countAll")).to_have_text("2")
+    expect(page.locator("#countDiff")).to_have_text("1")
+    result = read_report().decode("utf-8-sig")
+    assert all(token in result for token in ('"changed"', "不要开门", "要开门"))
+    import_raw_pair(before, " \r\n")
+    expect(page.locator("#importDialog")).not_to_be_visible()
+    expect(page.locator("#countDiff")).to_have_text("2")
+    assert read_report().decode("utf-8-sig").count('"missing"') == 2
+
     if original := os.environ.get("FRAMECHECK_OCR_VIDEO_A"):
         enhanced = os.environ["FRAMECHECK_OCR_VIDEO_B"]
         upload(page, videos=True, subs=False, paths=[original, enhanced])

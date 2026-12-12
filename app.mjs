@@ -1,4 +1,4 @@
-import {parseSrt,compareTracks,formatTime,csvReport} from './compare.mjs';
+import {parseSrt,parseSrtWithDiagnostics,compareTracks,formatTime,csvReport} from './compare.mjs';
 import {mediaState,seekMedia,rowPreviewTime,frameSamples,playbackSync} from './media.mjs';
 import {recognizePng} from './ocr.mjs';
 const $=id=>document.getElementById(id), a=$('beforeVideo'), b=$('afterVideo'), seek=$('seek'), status=$('status'), importDialog=$('importDialog');
@@ -159,13 +159,23 @@ on('importForm','submit',async(e)=>{
     if(!media.some(Boolean)&&!subs.some(Boolean))throw Error('请选择视频或两份 SRT。');
     if(subs.some(f=>f?.size>4_000_000))throw Error('请使用 4 MB 以内的 SRT。');
     const tracks=subs.every(Boolean)?await Promise.all(subs.map(async f=>{
-      const raw=await f.text(), cues=parseSrt(raw);
-      if(raw.trim()&&!cues.length)throw Error('某份 SRT 未包含有效时间轴和文本；请确认文件格式和 UTF-8 编码。');
-      return cues;
+      const bytes=await f.arrayBuffer();
+      let raw;
+      try{raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+      catch{throw Error(`「${f.name}」不是有效的 UTF-8 字幕。请另存为 UTF-8 后重新导入。`);}
+      const {cues,invalidBlocks}=parseSrtWithDiagnostics(raw);
+      if(invalidBlocks.length){
+        const examples=invalidBlocks.slice(0,3).join('、');
+        return {error:`「${f.name}」有 ${invalidBlocks.length} 段时间轴或字幕文本无效（第 ${examples} 段）。`};
+      }
+      if(raw.trim()&&!cues.length)return {error:`「${f.name}」未包含有效时间轴和文本。`};
+      return {cues};
     })):[];
+    const issues=tracks.flatMap(t=>t.error?[t.error]:[]);
+    if(issues.length)throw Error(issues.join(' ')+' 请修正后重新导入，当前复核未替换。');
     ++store.generation;
     setLocal(media);
-    loadRows(tracks.length?compareTracks(...tracks):[],titleFor(media),'SRT');importDialog.close();
+    loadRows(tracks.length?compareTracks(...tracks.map(t=>t.cues)):[],titleFor(media),'SRT');importDialog.close();
   }catch(err){$('importError').textContent=err.message;}
 });
 function eventOnce(el,type,timeout=7000){return new Promise((resolve,reject)=>{
